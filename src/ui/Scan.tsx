@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from './ctx'
 import { CrsSelect, ZoneHint } from './common'
 import MapView from './MapView'
-import { Table, Role, buildTable, review, guessRoles, splitText, Token } from '../extract/table'
+import { Table, Role, buildTable, review, guessRoles, splitText, Token, crossCheck } from '../extract/table'
 import { ocrCanvas, openPdf, pdfTextRows, renderPdfPage, imageToCanvas, process } from '../extract/ocr'
 import { CRS, CrsId } from '../geo/crs'
 import { displayLL } from '../geo/transform'
@@ -68,7 +68,10 @@ export default function Scan({ category = 'transcribed' as SourceCat, onDone }: 
   async function extract() {
     if (!src) return; setErr('')
     const w = process(src, rot, crop, enh); setWork(w)
-    try { setBusy('Starting OCR (first time downloads ~12 MB)…'); const rows = await ocrCanvas(w, s => setBusy('OCR: ' + s)); if (rows.length < 1) throw new Error('No text found. Crop tighter around the table, rotate it upright, or try enhance contrast.'); load(rows, 'OCR'); setStep(3) }
+    try { setBusy('Starting OCR (first time downloads ~12 MB)…'); const rows = await ocrCanvas(w, s => setBusy('OCR: ' + s)); if (rows.length < 1) throw new Error('No text found. Crop tighter around the table, rotate it upright, or try enhance contrast.')
+      // fail-safe: independent second read (other contrast setting + other page layout mode), same pixel size so cells line up
+      const second = await ocrCanvas(process(src, rot, crop, !enh), s => setBusy('Second read (check): ' + s), '4')
+      load(crossCheck(rows, second.flat()), 'OCR'); setStep(3) }
     catch (e: any) { setErr(e.message); setBusy('') }
   }
 
@@ -142,7 +145,7 @@ export default function Scan({ category = 'transcribed' as SourceCat, onDone }: 
       </div>}
 
       {step === 4 && <div className="card"><h3>Review ({flagged} flagged cell{flagged === 1 ? '' : 's'})</h3>
-        <p className="small">Flagged cells are highlighted. Tap “src” to see the original image area. Nothing is corrected automatically – a suggestion appears only as a button.</p>
+        <p className="small">Flagged cells are highlighted. Photos are read twice independently and every disagreement is flagged. Tap “src” to see the original image area. Nothing is corrected automatically – a suggestion appears only as a button.</p>
         {reviewed.notes.map(n => <div key={n} className="note warn">{n}</div>)}
         {peek && <div className="card"><img src={peek} alt="Original image area for this cell" style={{ maxWidth: '100%', imageRendering: 'pixelated' }} /><button className="sm" onClick={() => setPeek(null)}>Close</button></div>}
         <div className="tablewrap"><table><thead><tr><th>Use</th>{roles.map((r, j) => r !== 'ignore' && <th key={j} className={r === 'pid' ? 'sticky1' : ''}>{ROLE_NAMES[r]}</th>)}</tr></thead><tbody>

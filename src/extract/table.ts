@@ -1,7 +1,7 @@
 // Turns rows of text tokens (from OCR, PDF text or pasted text) into a reviewable table with explicit flags.
 // Never repairs an ambiguous character silently: a suggestion is offered and the cell stays flagged until reviewed.
-export interface Token { text: string; conf?: number; bbox?: { x0: number; y0: number; x1: number; y1: number } }
-export interface Cell { raw: string; value: string; flags: string[]; conf?: number; bbox?: Token['bbox']; suggestion?: string }
+export interface Token { text: string; conf?: number; bbox?: { x0: number; y0: number; x1: number; y1: number }; check?: string }
+export interface Cell { raw: string; value: string; flags: string[]; conf?: number; bbox?: Token['bbox']; suggestion?: string; check?: string }
 export interface Table { rows: Cell[][]; ncol: number; notes: string[] }
 
 export function splitText(text: string): Token[][] {
@@ -55,9 +55,19 @@ export function buildTable(tokenRows: Token[][]): Table {
   const counts = new Set(tokenRows.map(r => r.length))
   if (counts.size > 1) notes.push(`Rows have different numbers of cells (${[...counts].join(', ')}). Check for merged or split cells.`)
   const rows = tokenRows.map(r => Array.from({ length: ncol }, (_, i): Cell => {
-    const t = r[i]; return { raw: t?.text ?? '', value: t?.text ?? '', flags: t ? [] : ['missing cell'], conf: t?.conf, bbox: t?.bbox }
+    const t = r[i]; return { raw: t?.text ?? '', value: t?.text ?? '', flags: t ? [] : ['missing cell'], conf: t?.conf, bbox: t?.bbox, check: t?.check }
   }))
   return { rows, ncol, notes }
+}
+
+/** Fail-safe: attaches what a second, independent OCR read saw inside each first-read cell. review() flags any disagreement; nothing is auto-applied. */
+export function crossCheck(rows: Token[][], second: Token[]): Token[][] {
+  const mid = (b: NonNullable<Token['bbox']>) => [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]
+  return rows.map(r => r.map(t => {
+    const b = t.bbox; if (!b) return t
+    const hit = second.filter(w => { if (!w.bbox) return false; const [x, y] = mid(w.bbox); return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 })
+    return { ...t, check: hit.sort((a, c) => a.bbox!.x0 - c.bbox!.x0).map(w => w.text).join('') }
+  }))
 }
 
 export type Role = 'pid' | 'e' | 'n' | 'h' | 'code' | 'ignore'
@@ -68,6 +78,7 @@ export function review(t: Table, m: Mapping): Table {
   const notes = [...t.notes]
   const body = t.rows.slice(m.skipHeaderRows)
   const col = (r: Role) => m.roles.indexOf(r)
+  let checked = 0, differ = 0
   for (const row of body) for (const [i, c] of row.entries()) {
     const role = m.roles[i]
     c.flags = c.flags.filter(f => f === 'missing cell' || f.startsWith('edited'))
@@ -77,12 +88,20 @@ export function review(t: Table, m: Mapping): Table {
       if (!c.value && role === 'h') { c.flags = c.flags.filter(f => f !== 'missing cell'); continue } // missing height is allowed, stays null
       const k = checkNumber(c.value); c.flags.push(...k.flags.filter(f => f !== 'empty' || role !== 'h')); c.suggestion = k.suggestion
     }
+    if (role !== 'ignore' && c.check != null) {
+      checked++
+      if (c.value === c.raw && c.raw.replace(/\s+/g, '') !== c.check) { // once the user edits a cell, their value stands
+        differ++; c.flags.push(c.check ? `second read differs: “${c.check}”` : 'second read found nothing here')
+        if (c.check && !c.suggestion) c.suggestion = c.check
+      }
+    }
     if (role === 'pid') {
       if (!c.value) c.flags.push('missing point ID')
       if (/[O]/.test(c.value) && /\d/.test(c.value)) c.flags.push('letter O next to digits – confirm it is not zero')
       if (/[Il|]/.test(c.value) && /\d/.test(c.value)) c.flags.push('I / l next to digits – confirm it is not one')
     }
   }
+  if (checked) notes.push(differ ? `Second independent read disagrees on ${differ} of ${checked} cells – check each flagged cell against the image (“src”).` : `Second independent read agrees on all ${checked} cells. Still compare a few values with the drawing.`)
   for (const r of ['e', 'n', 'h'] as Role[]) {
     const i = col(r); if (i < 0) continue
     const vals = body.map(row => row[i].value).filter(v => /^-?\d+(\.\d+)?$/.test(v))

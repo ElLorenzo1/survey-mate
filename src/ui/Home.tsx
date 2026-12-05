@@ -6,8 +6,8 @@ export default function Home() {
     {!job && <div className="note warn">No job open. <button className="sm" onClick={() => go('job')}>Create or open a job</button> to keep points, documents and exports together.</div>}
     <div className="big4">
       {B('📍', 'A. Find SSM / RRM', 'Landgate marks, RMs and Main Roads RRMs on the map', 'marks')}
-      {B('📐', 'B. Find lot / boundary prep', 'Indicative lot geometry and documented set-out preparation', 'lot')}
-      {B('📷', 'C. Scan drawing / table', 'Photo, screenshot, PDF or pasted text to checked points', 'scan')}
+      {B('📐', 'B. Lot boundaries', 'Type an address, see the lot lines around it (indicative)', 'lot')}
+      {B('📷', 'C. Scan drawing / table', 'Photo, PDF or text, read twice and cross-checked', 'scan')}
       {B('🔁', 'D. Convert coordinates', 'PCG94, PCG2020, MGA94, MGA2020 (zones 49–52)', 'convert')}
     </div>
     <div className="row" style={{ marginTop: 12 }}>

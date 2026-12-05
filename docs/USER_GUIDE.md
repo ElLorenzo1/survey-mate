@@ -17,7 +17,10 @@ Search around a road location with only *Main Roads RRMs* ticked. Tap *Load repo
 Home → C. *Take photo* → rotate/straighten → drag a box round the table → *Extract*. Check column roles → *Review values*: fix or accept each flagged cell (tap **src** to see the original). Then confirm the **source system from the drawing's title block** (type where it is stated, optionally attach a photo of it) and height type → *Add points*. Export → choose target (e.g. PCG2020) and format.
 
 ## D. Prepare boundary points
-Home → B. Find the plan (e.g. DP 36352), address, or tap the lot. The red parcel is **indicative** map geometry – you can add its corners as *indicative reference points*; they never go into the set-out file. Upload survey plans, record document IDs and revisions, set the five status records, tick control marks, add field-control and check notes, then import the documented coordinate table with its source category.
+Home → B. Type the address and tap **Show lots**: lot lines within about 150 m appear, the lot under the address pin in red. (Plan number and tap-the-map are under *Other ways to find*.) The red parcel is **indicative** map geometry – you can add its corners as *indicative reference points*; they never go into the set-out file. Upload survey plans, record document IDs and revisions, set the five status records, tick control marks, add field-control and check notes, then import the documented coordinate table with its source category.
+
+## Scan fail-safe
+Photos and scanned PDFs are read twice: a second, independent OCR pass (other contrast setting, other layout mode). Every cell where the two reads differ is flagged with the second value as a one-tap option; the Review header says how many cells disagree. PDF text layers and pasted text are exact text and are not re-read. Flagged rows that are added anyway stay "needs review" and are blocked from set-out export.
 
 ## E. Points without heights
 Heights stay empty. A 3D preset blocks the export and offers **2D: ID,E,N** – no zero heights are ever written.

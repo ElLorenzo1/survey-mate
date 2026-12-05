@@ -8,10 +8,10 @@ const abs = (p: string) => new URL(import.meta.env.BASE_URL + p, location.href).
 const loadPdfjs = () => import('pdfjs-dist').then(m => { m.GlobalWorkerOptions.workerSrc = abs('pdf.worker.min.mjs'); return m })
 
 let worker: Promise<Worker> | null = null
-export async function ocrCanvas(c: HTMLCanvasElement, progress: (s: string) => void): Promise<Token[][]> {
+export async function ocrCanvas(c: HTMLCanvasElement, progress: (s: string) => void, psm = '6'): Promise<Token[][]> {
   worker ??= import('tesseract.js').then(t => t.createWorker('eng', 1, { workerPath: abs('tess/worker.min.js'), corePath: abs('tess/core'), langPath: abs('tess/lang'), logger: m => progress(`${m.status} ${m.progress ? Math.round(m.progress * 100) + '%' : ''}`) }))
   const w = await worker
-  await w.setParameters({ tessedit_pageseg_mode: '6' as any, preserve_interword_spaces: '1' })
+  await w.setParameters({ tessedit_pageseg_mode: psm as any, preserve_interword_spaces: '1' })
   const { data } = await w.recognize(c, {}, { blocks: true })
   const lines = (data.blocks ?? []).flatMap(b => b.paragraphs.flatMap(p => p.lines))
   const hs = lines.flatMap(l => l.words.map(w => w.bbox.y1 - w.bbox.y0)).sort((a, b) => a - b)

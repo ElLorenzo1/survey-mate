@@ -21,6 +21,7 @@ const LABELS = { source: 'Source category', transcription: 'Transcription review
 export default function Lot() {
   const { job, update, addPoints, go } = useApp()
   const [plan, setPlan] = useState(''), [addr, setAddr] = useState(''), [plans, setPlans] = useState<PlanExtent[]>([]), [parcels, setParcels] = useState<Parcel[]>([])
+  const [here, setHere] = useState<{ lon: number; lat: number; name: string } | null>(null)
   const [sel, setSel] = useState<Parcel | null>(null), [busy, setBusy] = useState(''), [err, setErr] = useState(''), [fit, setFit] = useState(''), [scanCat, setScanCat] = useState<SourceCat | null>(null)
   const run = async (f: () => Promise<void>, msg: string) => { setErr(''); setBusy(msg); try { await f() } catch (e: any) { setErr(e.message) } finally { setBusy('') } }
   const near = (lon: number, lat: number, r = 80) => run(async () => { const p = await parcelsNear(lon, lat, r); setParcels(p); const hit = p.find(x => inPolygon(lon, lat, x.rings[0])); setSel(hit ?? null); setFit(String(Date.now())) }, 'Loading indicative cadastre…')
@@ -33,17 +34,23 @@ export default function Lot() {
   const marks = job?.points.filter(p => p.origin.provider) ?? []
 
   return <div>
-    <div style={{ height: '46vh', position: 'relative' }}>
-      <MapView pins={[]} shapes={shapes} fitKey={fit} onMapTap={(lo, la) => near(lo, la)} />
+    <div style={{ height: '55vh', position: 'relative' }}>
+      <MapView pins={here ? [{ key: 'addr', lat: here.lat, lon: here.lon, cls: 'J', text: '⌂', label: 'Address', title: here.name }] : []} shapes={shapes} fitKey={fit} onMapTap={(lo, la) => near(lo, la)} />
     </div>
     <div className="pad">
-      <h2>Find lot / prepare boundary points</h2>
-      <div className="note bad small"><b>Cadastral map geometry is indicative.</b> It is not survey-accurate, is not a legal boundary, and converting it to PCG94 or showing more decimals does not improve it. Boundary re-establishment requires the cadastral survey process and professional judgement – this tool only organises your preparation.</div>
+      <h2>Lot boundaries near an address</h2>
+      <form className="row" onSubmit={e => { e.preventDefault(); if (addr.trim()) run(async () => { const g = await geocode(addr); if (!g[0]) throw new Error('Address not found. Add the suburb, e.g. “12 Smith St Wanneroo”.'); setHere(g[0]); setPlans([]); await near(g[0].lon, g[0].lat, 150) }, 'Finding address and lot boundaries…') }}>
+        <input className="grow" placeholder="Address, e.g. 12 Smith St Wanneroo" value={addr} onChange={e => setAddr(e.target.value)} aria-label="Street address" enterKeyHint="search" />
+        <button className="pri" type="submit" disabled={!!busy}>Show lots</button>
+      </form>
+      {here && <p className="mut">Showing: {here.name} (address location © OpenStreetMap, approximate). Lot under the pin is red; tap any lot to select it.</p>}
       {err && <div className="note bad" role="alert">{err}</div>}{busy && <div className="note">{busy}</div>}
-      <div className="card"><h3>Locate</h3>
-        <div className="row"><input className="grow" placeholder="Plan, e.g. DP 36352" value={plan} onChange={e => setPlan(e.target.value)} /><button onClick={() => run(async () => { const p = await findPlan(plan); setPlans(p); if (!p.length) throw new Error('Plan not found in Landgate plan extents.'); const r = p[0].rings[0]; const lo = r.reduce((a, x) => a + x[0], 0) / r.length, la = r.reduce((a, x) => a + x[1], 0) / r.length; const pr = await parcelsNear(lo, la, 250); setParcels(pr); setSel(null); setFit(String(Date.now())) }, 'Finding plan…')}>Find plan</button></div>
-        <div className="row" style={{ marginTop: 6 }}><input className="grow" placeholder="Street address" value={addr} onChange={e => setAddr(e.target.value)} /><button onClick={() => run(async () => { const g = await geocode(addr); if (!g[0]) throw new Error('Address not found.'); await near(g[0].lon, g[0].lat, 60) }, 'Finding address…')}>Find address</button></div>
-        <p className="mut">Or tap the map on the lot. Lot numbers are not available free: Landgate's attributed cadastre (LGATE-217) is a paid subscription. Plan extents (LGATE-284) and parcel shapes (LGATE-001) are public. {plans[0]?.fieldRecords && `Field records for ${plans[0].label}: ${plans[0].fieldRecords}.`}</p>
+      <div className="note bad small"><b>Lot lines are indicative</b> (Landgate public cadastre). Not survey-accurate and not legal boundaries – more decimals or PCG94 does not fix that. Boundary re-establishment needs the cadastral survey process and professional judgement.</div>
+      <div className="card">
+        <details><summary className="small">Other ways to find: plan number or tap the map</summary>
+        <div className="row" style={{ marginTop: 6 }}><input className="grow" placeholder="Plan, e.g. DP 36352" value={plan} onChange={e => setPlan(e.target.value)} /><button onClick={() => run(async () => { const p = await findPlan(plan); setPlans(p); if (!p.length) throw new Error('Plan not found in Landgate plan extents.'); const r = p[0].rings[0]; const lo = r.reduce((a, x) => a + x[0], 0) / r.length, la = r.reduce((a, x) => a + x[1], 0) / r.length; const pr = await parcelsNear(lo, la, 250); setHere(null); setParcels(pr); setSel(null); setFit(String(Date.now())) }, 'Finding plan…')}>Find plan</button></div>
+        <p className="mut">Tap the map to load lots around that spot. Lot numbers are not available free: Landgate's attributed cadastre (LGATE-217) is a paid subscription. Plan extents (LGATE-284) and parcel shapes (LGATE-001) are public. {plans[0]?.fieldRecords && `Field records for ${plans[0].label}: ${plans[0].fieldRecords}.`}</p>
+        </details>
         {sel && <div className="card"><span className="tag ind">INDICATIVE</span> Selected parcel · {sel.rings[0].length - 1} corners · retrieved {perth(sel.retrieved)}<br />
           <span className="mut">{sel.source}. {LANDGATE.licence}</span>
           <div className="row" style={{ marginTop: 6 }}><button disabled={!job} onClick={() => addPoints(sel.rings[0].slice(0, -1).map(([lo, la], i): Point => ({

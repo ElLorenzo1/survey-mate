@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { buildCsv, checkRows, resolveAll } from '../src/csv'
 import { DEFAULT_PRESET, PRESETS, Point } from '../src/model'
-import { splitText, buildTable, review, checkNumber, guessRoles, mergeWords } from '../src/extract/table'
+import { splitText, buildTable, review, checkNumber, guessRoles, mergeWords, crossCheck } from '../src/extract/table'
 import { parseGola } from '../src/providers/gola'
 
 // SYNTHETIC FIXTURES – not real survey data.
@@ -91,5 +91,19 @@ describe('mergeWords', () => {
   it('keeps two tight decimal numbers apart but joins a split number', () => {
     expect(mergeWords([w('BP1', 0, 40), w('50649.193', 80, 200), w('281751.706', 215, 370)], 30).map(t => t.text)).toEqual(['BP1', '50649.193', '281751.706'])
     expect(mergeWords([w('50', 0, 20), w('649.193', 28, 120)], 30).map(t => t.text)).toEqual(['50 649.193'])
+  })
+})
+
+describe('crossCheck (second OCR read)', () => {
+  const t = (text: string, x0: number, x1: number) => ({ text, bbox: { x0, y0: 0, x1, y1: 20 } })
+  it('flags a cell where the second read differs, until the user edits it', () => {
+    const rows = crossCheck([[t('BP1', 0, 40), t('50649.193', 60, 200), t('281751.706', 220, 380)]], [t('BP1', 2, 41), t('50649.198', 62, 199), t('281751.706', 221, 379)])
+    const tab = buildTable(rows), m = { roles: ['pid', 'e', 'n'] as any, skipHeaderRows: 0 }
+    const r = review(tab, m)
+    expect(r.rows[0][1].flags).toContain('second read differs: “50649.198”')
+    expect(r.rows[0][2].flags.some(f => f.startsWith('second read'))).toBe(false)
+    expect(r.notes.some(n => n.includes('disagrees on 1 of 3'))).toBe(true)
+    tab.rows[0][1].value = '50649.198'
+    expect(review(tab, m).rows[0][1].flags.some(f => f.startsWith('second read'))).toBe(false)
   })
 })
