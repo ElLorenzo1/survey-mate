@@ -11,9 +11,8 @@ export default function Home() {
       {B('🔁', 'D. Convert coordinates', 'PCG94, PCG2020, MGA94, MGA2020 (zones 49–52)', 'convert')}
     </div>
     <div className="row" style={{ marginTop: 12 }}>
-      <button onClick={() => go('job')}>🗂 Jobs</button><button onClick={() => go('points')}>☑ Selected points</button>
-      <button onClick={() => go('reports')}>📄 Reports</button><button onClick={() => go('export')}>⬇ Export settings</button><button onClick={() => go('settings')}>⚙ Settings &amp; sources</button>
+      <button onClick={() => go('reports')}>📄 Reports</button><button onClick={() => go('settings')}>⚙ Settings &amp; sources</button>
     </div>
-    <div className="note small">Workflow: choose task → location or upload → select points → confirm source and target systems → review → download. Satellite imagery and phone GPS only help you find things – they never establish a boundary or a set-out position.</div>
+    <p className="mut small">Imagery and phone GPS only help you find things. They never fix a boundary or set-out position.</p>
   </div>
 }

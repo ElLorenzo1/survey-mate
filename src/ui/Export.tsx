@@ -15,7 +15,7 @@ type Col = keyof typeof NAMES
 export default function Export() {
   const { job, update, go } = useApp()
   const [preset, setPreset] = useState<ExportPreset>(job?.presets[0] ?? DEFAULT_PRESET)
-  const [grid, setGrid] = useState<Grid | null>(null), [gridMsg, setGridMsg] = useState('')
+  const [grid, setGrid] = useState<Grid | null>(null), [gridMsg, setGridMsg] = useState(''), [ask, setAsk] = useState(false)
   const target = job?.target ?? null
   const all = job?.points ?? []
   const inc = all.filter(p => p.include), setout = inc.filter(p => !p.coords.some(c => c.cat === 'indicative-map')), indicative = inc.filter(p => p.coords.some(c => c.cat === 'indicative-map'))
@@ -45,11 +45,25 @@ export default function Export() {
   return <div className="pad">
     <h2>Export for Leica Captivate</h2>
     <div className="card">
-      <CrsSelect id="xt" label="Export coordinate system (must match the Captivate job)" projectedOnly value={target} onChange={v => update(j => ({ ...j, target: v }))} />
+      <p>{setout.length} point{setout.length === 1 ? '' : 's'} ready · format <b>{preset.name}</b>{t && <> · last system <b>{t.short}</b></>}</p>
+      <button className="pri" style={{ width: '100%', minHeight: 54 }} disabled={!setout.length} onClick={() => setAsk(true)}>⬇ Export CSV</button>
+      {!setout.length && <p className="mut">No points selected. Add marks from the Map or Scan first.</p>}
+    </div>
+    {ask && <div className="modal" role="dialog" aria-modal="true" aria-labelledby="askh"><div className="card">
+      <h3 id="askh">Which coordinate system?</h3>
+      <CrsSelect id="xt" label="Export in (must match the Captivate job)" projectedOnly value={target} onChange={v => update(j => ({ ...j, target: v }))} />
       <OpSelect value={job.op} onChange={o => update(j => ({ ...j, op: o }))} />
       {gridMsg && <div className="note warn">{gridMsg}</div>}
-    </div>
-    <div className="card"><h3>Format</h3>
+      {t && <>
+        <div className="kv"><span>System</span><span><b>{t.label}</b>{t.zone ? ` · zone ${t.zone}` : ''}</span><span>Points</span><span>{rows.length} · file {file}</span></div>
+        {chk.blocking.map(b => <div key={b} className="note bad">✗ {b}</div>)}
+        {chk.warnings.map(b => <div key={b} className="note warn">⚠ {b}</div>)}
+        {preset.cols.includes('h') && rows.some(r => r.p.h == null) && <button onClick={() => setPreset(PRESETS[3])}>Switch to 2D (ID, E, N)</button>}
+        <pre className="preview">{csv.split('\r\n').slice(0, 4).join('\n').replace(/\t/g, '→')}{rows.length > 3 ? '\n…' : ''}</pre>
+      </>}
+      <div className="row"><button onClick={() => setAsk(false)}>Cancel</button><button className="pri grow" disabled={!t || !!chk.blocking.length || !rows.length} onClick={async () => { await save(); setAsk(false) }}>⬇ Save / share</button></div>
+    </div></div>}
+    <details className="card"><summary><b>Format options</b></summary>
       <label htmlFor="pr">Preset</label>
       <select id="pr" value={preset.name} onChange={e => setPreset([...job.presets, ...PRESETS].find(p => p.name === e.target.value) ?? DEFAULT_PRESET)}>
         {[...job.presets, ...PRESETS].map(p => <option key={p.name}>{p.name}</option>)}{preset.name === 'Custom' && <option>Custom</option>}
@@ -68,9 +82,9 @@ export default function Export() {
       {preset.idMode === 'renumber' && <div className="row"><input style={{ width: 120 }} placeholder="Prefix" value={preset.prefix ?? ''} onChange={e => setPreset({ ...preset, prefix: e.target.value })} /><input style={{ width: 120 }} inputMode="numeric" placeholder="Start" value={preset.start ?? 1} onChange={e => setPreset({ ...preset, start: +e.target.value || 1 })} /><span className="mut">Source IDs stay linked in the metadata file.</span></div>}
       <div className="row" style={{ marginTop: 6 }}><button className="sm" onClick={() => { const n = prompt('Preset name'); if (n) { const p = { ...preset, name: n }; update(j => ({ ...j, presets: [p, ...j.presets.filter(x => x.name !== n)] })); setPreset(p) } }}>Save preset…</button></div>
       <div className="mut">More decimals do not mean more accuracy. Values are rounded only in the file.</div>
-    </div>
+    </details>
 
-    {t && <div className="card"><h3>Check before export</h3>
+    {t && <details className="card"><summary><b>Check all points, metadata, job summary</b></summary>
       <div className="kv"><span>Source → target</span><span>{[...new Set(setout.map(p => CRS[p.coords[0]?.crs]?.short ?? 'unconfirmed'))].join(', ') || '—'} → <b>{t.label}</b></span>
         <span>Zone / units</span><span>{t.zone ? `MGA zone ${t.zone}` : 'Project grid (no zone)'} · metres</span>
         <span>Heights</span><span>{[...new Set(rows.map(r => r.p.h == null ? 'none' : r.p.hType + (r.p.hDatum ? ' ' + r.p.hDatum : '')))].join(', ') || '—'}</span>
@@ -85,21 +99,21 @@ export default function Export() {
       </tbody></table></div>
       <label>Plain-text preview ({file})</label><pre className="preview">{csv.replace(/\t/g, '→') || '(empty)'}</pre>
       <div className="row">
-        <button className="pri grow" disabled={!!chk.blocking.length || !rows.length} onClick={save}>⬇ Save / share CSV</button>
+        <button className="pri grow" disabled={!!chk.blocking.length || !rows.length} onClick={() => setAsk(true)}>⬇ Save / share CSV</button>
         <button disabled={!rows.length} onClick={() => download(`${base}_metadata.txt`, metadata(job, rows, preset, target!, file, perth(), all.length - inc.length, limits))}>Metadata file</button>
         <button onClick={() => download(`${base}_summary.html`, jobSummaryHtml(job, rows, t.label), 'text/html')}>Job summary</button>
       </div>
       {refRows.length > 0 && <div className="note bad" style={{ marginTop: 10 }}><b>Indicative map geometry ({refRows.length} points)</b> is not in the set-out file. A separate reference file is available for planning only.
         <br /><button className="sm" onClick={() => download(`${fileBase(job, target!, stamp, 'REFERENCE-INDICATIVE-NOT-FOR-SETOUT')}.txt`, `# INDICATIVE cadastral map geometry (Landgate LGATE-001) – NOT survey-accurate, NOT for boundary set-out.\r\n# ${t.label}. Exported ${perth()}.\r\n` + buildCsv(refRows, { ...preset, header: true }))}>Download reference file</button></div>}
-    </div>}
+    </details>}
 
-    <div className="card"><h3>Captivate import settings for this file</h3>
+    <details className="card"><summary><b>Captivate import settings</b></summary>
       <div className="kv"><span>Import type</span><span>ASCII data (Jobs &amp; Data → Import data)</span><span>Delimiter</span><span>{preset.delim === ',' ? 'Comma' : preset.delim === ';' ? 'Semicolon' : 'Tab'}</span>
         <span>Header lines to skip</span><span>{preset.header ? 1 : 0}</span>
         {preset.cols.map((c, i) => <Fragment key={c}><span>{NAMES[c]} column</span><span>{i + 1}</span></Fragment>)}
         <span>Units</span><span>Metres</span><span>Coordinate system</span><span>Captivate job must already use {t?.label ?? 'the export system'}{t?.zone ? ` (zone ${t.zone})` : ''}</span></div>
       <div className="note warn small">The file holds plain grid numbers. Its name does not set the job's coordinate system, datum or localisation – check the Captivate job's coordinate system before importing. {preset.cols.includes('h') ? 'Heights import as supplied (see metadata for height type).' : 'This is a 2D file: points import without heights (no zero heights are written).'} Check imported values against the preview.</div>
       <div className="mut small">Menu names vary between Captivate versions; follow your controller's “Import ASCII data” screens.</div>
-    </div>
+    </details>
   </div>
 }

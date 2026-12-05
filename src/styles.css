@@ -53,3 +53,7 @@ pre.preview { background: #0f1720; color: #d8f3dc; padding: 10px; border-radius:
 .sr { position: absolute; left: -9999px }
 @media (min-width: 900px) { .split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px } }
 .filters select { width: auto; min-height: 38px; font-size: 14px; padding: 4px 6px }
+
+.modal { position: fixed; inset: 0; z-index: 2000; background: #0007; display: flex; align-items: flex-end; justify-content: center; padding: 8px }
+.modal > .card { width: 100%; max-width: 520px; max-height: 90vh; overflow: auto; margin: 0 }
+details.card > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center }
