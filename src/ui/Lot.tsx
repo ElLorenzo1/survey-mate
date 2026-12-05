@@ -39,7 +39,9 @@ export default function Lot() {
     </div>
     <div className="pad">
       <h2>Lot boundaries near an address</h2>
-      <form className="row" onSubmit={e => { e.preventDefault(); if (addr.trim()) run(async () => { const g = await geocode(addr); if (!g[0]) throw new Error('Address not found. Add the suburb, e.g. “12 Smith St Wanneroo”.'); setHere(g[0]); setPlans([]); await near(g[0].lon, g[0].lat, 150) }, 'Finding address and lot boundaries…') }}>
+      <form className="row" onSubmit={e => { e.preventDefault(); if (addr.trim()) run(async () => { let g = await geocode(addr), note = ''; const street = addr.replace(/^\s*(lot\s*)?[\d/\-a-z]*\d[a-z]?\s+/i, '') // OSM often lacks house numbers
+        if (!g[0] && street !== addr) { g = await geocode(street); note = ' – house number not in OpenStreetMap, showing the street; tap your lot' }
+        if (!g[0]) throw new Error('Address not found. Add the suburb, e.g. “12 Smith St Wanneroo”.'); setHere({ ...g[0], name: g[0].name + note }); setPlans([]); await near(g[0].lon, g[0].lat, 150) }, 'Finding address and lot boundaries…') }}>
         <input className="grow" placeholder="Address, e.g. 12 Smith St Wanneroo" value={addr} onChange={e => setAddr(e.target.value)} aria-label="Street address" enterKeyHint="search" />
         <button className="pri" type="submit" disabled={!!busy}>Show lots</button>
       </form>
