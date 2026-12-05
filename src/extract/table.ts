@@ -7,7 +7,7 @@ export interface Table { rows: Cell[][]; ncol: number; notes: string[] }
 export function splitText(text: string): Token[][] {
   return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
     if (!/\d/.test(l)) return l.split(/\s+/).map(text => ({ text }))
-    const parts = l.includes('\t') ? l.split('\t') : l.includes(';') ? l.split(';') : /,\s*\S/.test(l) && !/\d,\d{3}(?!\d)/.test(l) ? l.split(',') : l.split(/\s{2,}|\s(?=[-+]?\d)|(?<=\d)\s/)
+    const parts = l.includes('\t') ? l.split('\t') : l.includes(';') ? l.split(';') : /,\s*\S/.test(l) && !/\d,\d{3}(?!\d)/.test(l) ? l.split(',') : l.replace(/(\d)\s/g, '$1\u0001').split(/\s{2,}|\s(?=[-+]?\d)|\u0001/)  // no regex lookbehind: older iOS Safari can't parse it
     return parts.map(t => ({ text: t.trim() })).filter(t => t.text)
   })
 }

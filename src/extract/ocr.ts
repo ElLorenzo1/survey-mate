@@ -1,14 +1,15 @@
 // Browser-side extraction: PDF text first (pdf.js), OCR (tesseract.js, self-hosted, runs in a Web Worker) for images/scans.
-import { createWorker, Worker } from 'tesseract.js'
-import * as pdfjs from 'pdfjs-dist'
+// tesseract.js and pdf.js load on first use only: pdf.js needs a recent browser and must not stop the app opening on older phones.
+import type { Worker } from 'tesseract.js'
+import type * as pdfjs from 'pdfjs-dist'
 import { Token, mergeWords } from './table'
 
 const abs = (p: string) => new URL(import.meta.env.BASE_URL + p, location.href).href
-pdfjs.GlobalWorkerOptions.workerSrc = abs('pdf.worker.min.mjs')
+const loadPdfjs = () => import('pdfjs-dist').then(m => { m.GlobalWorkerOptions.workerSrc = abs('pdf.worker.min.mjs'); return m })
 
 let worker: Promise<Worker> | null = null
 export async function ocrCanvas(c: HTMLCanvasElement, progress: (s: string) => void): Promise<Token[][]> {
-  worker ??= createWorker('eng', 1, { workerPath: abs('tess/worker.min.js'), corePath: abs('tess/core'), langPath: abs('tess/lang'), logger: m => progress(`${m.status} ${m.progress ? Math.round(m.progress * 100) + '%' : ''}`) })
+  worker ??= import('tesseract.js').then(t => t.createWorker('eng', 1, { workerPath: abs('tess/worker.min.js'), corePath: abs('tess/core'), langPath: abs('tess/lang'), logger: m => progress(`${m.status} ${m.progress ? Math.round(m.progress * 100) + '%' : ''}`) }))
   const w = await worker
   await w.setParameters({ tessedit_pageseg_mode: '6' as any, preserve_interword_spaces: '1' })
   const { data } = await w.recognize(c, {}, { blocks: true })
@@ -18,7 +19,7 @@ export async function ocrCanvas(c: HTMLCanvasElement, progress: (s: string) => v
   return lines.map(l => mergeWords(l.words.map(w => ({ text: w.text, conf: w.confidence, bbox: w.bbox })), gap)).filter(r => r.length)
 }
 
-export async function openPdf(data: ArrayBuffer) { return pdfjs.getDocument({ data: new Uint8Array(data) }).promise }
+export async function openPdf(data: ArrayBuffer) { return (await loadPdfjs()).getDocument({ data: new Uint8Array(data) }).promise }
 
 /** Text rows from a PDF page's embedded text, or [] if the page is a scan. */
 export async function pdfTextRows(doc: pdfjs.PDFDocumentProxy, pageNo: number): Promise<Token[][]> {
