@@ -1,0 +1,51 @@
+// Phone-size smoke test of the built app with provider responses replayed from test/recorded (offline).
+import { createRequire } from 'module'
+const { chromium } = createRequire(import.meta.url)('playwright')
+import { createServer } from 'http'
+import { readFileSync, existsSync, statSync, mkdirSync } from 'fs'
+import { extname, join } from 'path'
+const root = 'dist', out = process.argv[2] || 'test/shots'; mkdirSync(out, { recursive: true })
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.wasm': 'application/wasm', '.gz': 'application/octet-stream' }
+const srv = createServer((q, r) => { let f = join(root, decodeURIComponent(q.url.split('?')[0])); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html'); if (!existsSync(f)) { r.writeHead(404); return r.end() } r.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }); r.end(readFileSync(f)) }).listen(5199)
+const rec = n => readFileSync(`test/recorded/${n}.json`, 'utf8')
+const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 375, height: 760 }, deviceScaleFactor: 1, permissions: ['geolocation'], geolocation: { latitude: -31.787, longitude: 115.8235, accuracy: 12 } })
+const page = await ctx.newPage(); const errs = []
+page.on('pageerror', e => errs.push(e.message)); page.on('console', m => m.type() === 'error' && errs.push(m.text()))
+page.on('dialog', d => d.accept())
+await page.route('**/MapServer/1/query**', r => r.fulfill({ body: rec('landgate_marks'), contentType: 'application/json' }))
+await page.route('**/MapServer/62/query**', r => r.fulfill({ body: rec('landgate_rms'), contentType: 'application/json' }))
+await page.route('**/Geodetic_Control_View/FeatureServer/0/query**', r => r.fulfill({ body: rec('mainroads'), contentType: 'application/json' }))
+await page.route('**tile.openstreetmap.org/**', r => r.fulfill({ status: 204 }))
+const shot = n => page.screenshot({ path: `${out}/${n}.png` })
+const noHScroll = async n => { const w = await page.evaluate(() => document.documentElement.scrollWidth); if (w > 376) errs.push(`${n}: page scrolls horizontally (${w}px)`) }
+await page.goto('http://localhost:5199/'); await shot('01-home'); await noHScroll('home')
+await page.getByRole('button', { name: /Jobs/ }).first().click()
+await page.getByPlaceholder('Job name').fill('Pearsall test'); await page.getByRole('button', { name: 'Create' }).click()
+await page.locator('#jt').selectOption('PCG2020'); await shot('02-job'); await noHScroll('job')
+await page.getByRole('button', { name: /Map/ }).click()
+await page.locator('#mode').selectOption('name'); await page.getByPlaceholder(/GNANGARA/).fill('GNANGARA'); await page.getByRole('button', { name: 'Search', exact: true }).click()
+await page.waitForTimeout(800); await shot('03-results')
+await page.locator('.res', { hasText: 'GNANGARA 50' }).click(); await page.waitForTimeout(300)
+await page.locator('.grab').click(); await shot('04-detail')
+await page.getByRole('button', { name: '+ Add to job' }).click()
+await page.locator('.res, button', { hasText: '← Results' }).first().click()
+await page.locator('.res', { hasText: 'UMET 107' }).click(); await page.getByRole('button', { name: '+ Add to job' }).click()
+await page.getByRole('button', { name: /Export/ }).last().click(); await page.waitForTimeout(500); await shot('05-export'); await noHScroll('export')
+const pre = await page.locator('pre.preview').textContent(); console.log('CSV preview:\n' + pre)
+console.log('blocking:', await page.locator('.note.bad').allTextContents())
+// Scan: pasted text path
+await page.goto('http://localhost:5199/#scan'); await page.waitForTimeout(300)
+await page.locator('#pt').fill('PT EASTING NORTHING RL\n001 50649.193 281751.706 77.480\n002 50660.2O4 281760.050\n003 50671.20 281770.111 77.9')
+await page.getByRole('button', { name: 'Use pasted text' }).click(); await shot('06-columns')
+await page.getByRole('button', { name: 'Review values' }).click(); await shot('07-review'); await noHScroll('review')
+await page.getByRole('button', { name: /coordinate system/ }).click()
+await page.locator('#scrs').selectOption('PCG94'); await page.locator('#ev').fill('Synthetic test – title block says PCG94'); await page.getByLabel(/I confirmed/).check()
+await page.waitForTimeout(300); await shot('08-crs'); await page.getByRole('button', { name: /Add 3 points/ }).click()
+await page.goto('http://localhost:5199/#points'); await page.waitForTimeout(300); await shot('09-points'); await noHScroll('points')
+await page.goto('http://localhost:5199/#export'); await page.waitForTimeout(4000); await shot('10-export2')
+console.log('CSV2:\n' + await page.locator('pre.preview').textContent())
+console.log('blocking2:', (await page.locator('.note.bad').allTextContents()).join('\n'))
+await page.goto('http://localhost:5199/#convert'); await page.locator('#ct').fill('BP1 50649.193 281751.706 77.480'); await page.locator('#cf').selectOption('PCG94'); await page.locator('#ctg').selectOption('PCG2020')
+await page.getByRole('button', { name: /^Convert/ }).click(); await page.waitForTimeout(3000); await shot('11-convert'); console.log('convert:', await page.locator('table').last().textContent())
+await page.goto('http://localhost:5199/#lot'); await page.waitForTimeout(400); await shot('12-lot'); await noHScroll('lot')
+console.log('ERRORS:', errs.length ? errs : 'none'); await b.close(); srv.close()

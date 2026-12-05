@@ -1,0 +1,14 @@
+{
+ "epsg": 8447,
+ "name": "GDA94 to GDA2020 (2) conformal + distortion",
+ "grid": "WEST_DC5",
+ "version": "NAT_DC6 (2017-11-20)",
+ "source": "ICSM via OSGeo/PROJ-data au_icsm_GDA94_GDA2020_conformal_and_distortion.tif",
+ "licence": "CC BY 4.0",
+ "west": 112.4,
+ "north": -13.35,
+ "res": 0.015,
+ "cols": 1101,
+ "rows": 1481,
+ "sha256": "a6a50b379499f26df6d0ac4f8c90ad86ce75edcc5e4209ebb2fae2a741ec9220"
+}

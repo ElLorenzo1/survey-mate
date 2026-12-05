@@ -1,0 +1,36 @@
+{
+  "name": "survey-mate",
+  "version": "1.0.0",
+  "description": "SURVEY MATE – WA survey mark finder, coordinate converter, table scanner and Leica Captivate CSV builder",
+  "scripts": {
+    "dev": "vite",
+    "prebuild": "node tools/copy-assets.mjs",
+    "build": "vite build",
+    "test": "vitest run",
+    "preview": "vite preview"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "idb-keyval": "^6.3.0",
+    "leaflet": "^1.9.4",
+    "pdfjs-dist": "^6.5.438",
+    "proj4": "^2.23.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^26.6.11",
+    "@types/proj4": "^2.5.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "private": true
+}
