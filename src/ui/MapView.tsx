@@ -8,7 +8,7 @@ interface Props {
   pins: MapPin[]; selected?: string; onSelect?: (k: string) => void
   circle?: { lat: number; lon: number; r: number } | null; shapes?: MapShape[]; draft?: [number, number][]
   onMapTap?: (lon: number, lat: number) => void; labels?: boolean
-  apiRef?: (m: L.Map) => void; fitKey?: string; bottomPad?: number; children?: React.ReactNode
+  apiRef?: (m: L.Map) => void; fitKey?: string; focus?: { lat: number; lon: number; r: number } | null; bottomPad?: number; children?: React.ReactNode
 }
 const WA: L.LatLngBoundsExpression = [[-35.2, 112.9], [-13.7, 129]]
 
@@ -58,8 +58,9 @@ export default function MapView(p: Props) {
   useEffect(() => {
     if (!p.fitKey || !map.current) return
     const pts: [number, number][] = p.pins.map(x => [x.lat, x.lon])
-    if (p.circle) { const b = L.latLng(p.circle.lat, p.circle.lon).toBounds(p.circle.r * 2); pts.push([b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]) }
-    for (const s of p.shapes ?? []) for (const r of s.rings) for (const [lo, la] of r) pts.push([la, lo])
+    const c = p.focus ?? p.circle // focus: fit to this area only, not to every (possibly huge) shape
+    if (c) { const b = L.latLng(c.lat, c.lon).toBounds(c.r * 2); pts.push([b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]) }
+    if (!p.focus) for (const s of p.shapes ?? []) for (const r of s.rings) for (const [lo, la] of r) pts.push([la, lo])
     if (pts.length) { const m = map.current; m.invalidateSize(); m.fitBounds(L.latLngBounds(pts), { maxZoom: 19, paddingTopLeft: [20, 70], paddingBottomRight: [60, Math.round(m.getSize().y * (p.bottomPad ?? 0.1))] }) }
   }, [p.fitKey])
 

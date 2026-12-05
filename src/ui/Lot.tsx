@@ -35,7 +35,7 @@ export default function Lot() {
 
   return <div>
     <div style={{ height: '55vh', position: 'relative' }}>
-      <MapView pins={here ? [{ key: 'addr', lat: here.lat, lon: here.lon, cls: 'J', text: '⌂', label: 'Address', title: here.name }] : []} shapes={shapes} fitKey={fit} onMapTap={(lo, la) => near(lo, la)} />
+      <MapView pins={here ? [{ key: 'addr', lat: here.lat, lon: here.lon, cls: 'J', text: '⌂', label: 'Address', title: here.name }] : []} focus={here && { ...here, r: 70 }} shapes={shapes} fitKey={fit} onMapTap={(lo, la) => { setHere(null); near(lo, la) }} />
     </div>
     <div className="pad">
       <h2>Lot boundaries near an address</h2>
