@@ -12,12 +12,13 @@ export function splitText(text: string): Token[][] {
   })
 }
 
-/** Merges OCR words that are closer than `gap` px into one cell. */
+const DEC = /^[-+]?\d+\.\d+$/
+/** Merges OCR words that are closer than `gap` px into one cell. Two complete decimal numbers are never merged (tight table columns). */
 export function mergeWords(words: Token[], gap: number): Token[] {
   const out: Token[] = []
   for (const w of [...words].sort((a, b) => (a.bbox?.x0 ?? 0) - (b.bbox?.x0 ?? 0))) {
     const prev = out[out.length - 1]
-    if (prev?.bbox && w.bbox && w.bbox.x0 - prev.bbox.x1 < gap) {
+    if (prev?.bbox && w.bbox && w.bbox.x0 - prev.bbox.x1 < gap && !(DEC.test(prev.text.split(' ').pop()!) && DEC.test(w.text))) {
       prev.text += ' ' + w.text; prev.conf = Math.min(prev.conf ?? 100, w.conf ?? 100)
       prev.bbox = { x0: prev.bbox.x0, y0: Math.min(prev.bbox.y0, w.bbox.y0), x1: w.bbox.x1, y1: Math.max(prev.bbox.y1, w.bbox.y1) }
     } else out.push({ ...w, bbox: w.bbox && { ...w.bbox } })

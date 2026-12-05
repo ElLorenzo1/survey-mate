@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { buildCsv, checkRows, resolveAll } from '../src/csv'
 import { DEFAULT_PRESET, PRESETS, Point } from '../src/model'
-import { splitText, buildTable, review, checkNumber, guessRoles } from '../src/extract/table'
+import { splitText, buildTable, review, checkNumber, guessRoles, mergeWords } from '../src/extract/table'
 import { parseGola } from '../src/providers/gola'
 
 // SYNTHETIC FIXTURES – not real survey data.
@@ -83,5 +83,13 @@ describe('GOLA paste parser', () => {
       expect.objectContaining({ crs: 'PCG2020', n: 381753.191 }),
     ]))
     expect(g.heights[0]).toEqual({ h: 77.48, datum: 'AHD71' })
+  })
+})
+
+describe('mergeWords', () => {
+  const w = (text: string, x0: number, x1: number) => ({ text, bbox: { x0, y0: 0, x1, y1: 10 } })
+  it('keeps two tight decimal numbers apart but joins a split number', () => {
+    expect(mergeWords([w('BP1', 0, 40), w('50649.193', 80, 200), w('281751.706', 215, 370)], 30).map(t => t.text)).toEqual(['BP1', '50649.193', '281751.706'])
+    expect(mergeWords([w('50', 0, 20), w('649.193', 28, 120)], 30).map(t => t.text)).toEqual(['50 649.193'])
   })
 })

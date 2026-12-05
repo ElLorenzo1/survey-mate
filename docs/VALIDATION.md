@@ -41,6 +41,14 @@ Information only (not a pass/fail test – Landgate states GDA94 and GDA2020 SSM
 ## Other checks in the test suite
 Same-system pass-through is bit-exact; datum change without method/grid refused; out-of-grid refused; PCG94→PCG2020 is not a fixed 100 000 m northing offset; wrong MGA zone triggers area-of-use warning; null heights stay null; 2D export writes no heights; leading-zero / alphanumeric IDs preserved; duplicates flagged; OCR letter/decimal issues flagged with suggestions only; CSV column order, delimiter, header and row counts; GOLA paste parser.
 
+## Live site checks (05/12/2026, Chromium, 375 px phone view, https://ellorenzo1.github.io/survey-mate/)
+* Browser fetches (CORS) OK: SLIP `/1` and `/62`, Main Roads Geodetic_Control_View, Nominatim.
+* Mark search near Wanneroo returned 30 Landgate SSM/BM/RM results with status and AHD values.
+* Grid served (5.96 MB) and used: GNANGARA 50, MGA94 z50 388615.839 6482553.286 → MGA2020 388616.837 6482554.786 via EPSG:8447. Landgate publishes 388616.833 6482554.781 (4–5 mm apart: Landgate's own adjustment vs the national grid model; PROJ gives the same as the app).
+* Self-hosted OCR ran in the page: synthetic table read with exact digits. Found and fixed: two tightly spaced numbers were merged into one cell.
+
 ## Not yet checked
+* Esri imagery with a real ArcGIS key (needs your own key).
+* Import of an exported CSV into a real Captivate instrument.
 * Against Landgate's Geodetic Calculator spreadsheet / GA online GDA94–GDA2020 service directly (not reachable from the build environment). PROJ uses the same ICSM grid; spot-check a few of your own points with GDAy or the GA service before relying on the app for production work.
 * Points between 128.9 °E and the WA/NT border (129 °E) are outside the WA subgrid and are refused for EPSG:8447 (use 8048 or another tool).
