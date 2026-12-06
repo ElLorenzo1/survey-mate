@@ -19,13 +19,14 @@ export default function MapView(p: Props) {
   const tapRef = useRef(p.onMapTap); tapRef.current = p.onMapTap
 
   useEffect(() => {
-    const m = L.map(el.current!, { zoomControl: true, attributionControl: true }).fitBounds(WA)
+    const m = L.map(el.current!, { zoomControl: false, attributionControl: true }).fitBounds(WA)
     const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' })
     const key = settings.get('esriKey')
     const layers: Record<string, L.Layer> = { 'Street map (OpenStreetMap)': osm }
     if (key) layers['Satellite imagery (Esri World Imagery)'] = L.tileLayer(`https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=${encodeURIComponent(key)}`, { maxZoom: 21, maxNativeZoom: 19, attribution: 'Powered by Esri | Esri, Maxar, Earthstar Geographics, GIS User Community' })
     ;(key ? layers['Satellite imagery (Esri World Imagery)'] : osm).addTo(m)
-    L.control.layers(layers, {}, { position: 'topleft' }).addTo(m)
+    L.control.layers(layers, {}, { position: 'topright' }).addTo(m)
+    if (matchMedia('(pointer: fine)').matches) L.control.zoom({ position: 'topright' }).addTo(m) // phones pinch-zoom; +/- only for a mouse, kept clear of the search bar
     L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(m)
     const north = new L.Control({ position: 'bottomright' }); north.onAdd = () => Object.assign(L.DomUtil.create('div', 'lbl'), { innerHTML: '▲ N', title: 'North is up' }); north.addTo(m)
     grp.current = L.layerGroup().addTo(m); shp.current = L.layerGroup().addTo(m); me.current = L.layerGroup().addTo(m)

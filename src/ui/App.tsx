@@ -29,7 +29,7 @@ export default function App() {
   const update = (f: (j: Job) => Job) => setJobS(j => { if (!j) return j; const n = f(j); saveJob(n).catch(() => toast('Could not save – browser storage full?')); return n })
   const addPoints = (ps: Point[], msg?: string) => { if (!job) return toast('Open a job first.'); update(j => ({ ...j, points: [...j.points, ...ps] })); toast(msg ?? `${ps.length} point(s) added.`) }
   const addMark = (m: Mark) => { if (!job) return toast('Open or create a job first (Job tab).'); update(j => ({ ...j, points: [...j.points, markToPoint(m)], marks: [...j.marks.filter(x => x.key !== m.key), m] })); toast(`${m.name} added to ${job.name}.`) }
-  const full = screen === 'marks'
+  const full = screen === 'marks' || screen === 'lot'
   return <AppCtx.Provider value={{ job, setJob, update, go, addPoints, addMark, toast }}>
     <div className="app">
       <header className="top">
